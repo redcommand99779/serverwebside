@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bot-Editor</title>
+<link rel="stylesheet" href="site.css">
+<style>
+#wrap{display:flex;gap:12px;flex-wrap:wrap}
+#blocklyDiv{height:520px;flex:3 1 520px;min-width:300px;border:1px solid rgba(128,128,128,.4);border-radius:8px}
+#side{flex:1 1 260px}
+textarea{width:100%;height:300px;font:13px ui-monospace,Consolas,monospace;box-sizing:border-box}
+button{padding:7px 14px;margin:4px 4px 4px 0;cursor:pointer}
+</style>
+</head>
+<body>
+<main>
+<h1>Bot-Editor</h1>
+<div class="card">Baue ein Programm für einen Bot aus Blöcken. Rechts steht der fertige Text. Kopiere ihn in ein <b>Buch mit Feder</b>, halte das Buch in der Hand und schreibe im Spiel <code>/player &lt;Bot&gt; programm buch</code>. Du brauchst dafür das Recht von einem Operator (<code>/botrechte</code>). Die Orte müssen im Wegenetz benannt sein.</div>
+<div id="wrap">
+<div id="blocklyDiv"></div>
+<div id="side">
+<textarea id="out" readonly></textarea>
+<button id="copy">Kopieren</button><button id="clear">Leeren</button>
+<p id="msg"></p>
+</div>
+</div>
+</main>
+<script src="nav.js"></script>
+<script src="https://unpkg.com/blockly@11/blockly.min.js"></script>
+<script>
+(function(){
+  var B=Blockly, C=230;
+  B.defineBlocksWithJsonArray([
+    {"type":"bot_go","message0":"gehe zu Ort %1","args0":[{"type":"field_input","name":"P","text":"Markt"}],"previousStatement":null,"nextStatement":null,"colour":120},
+    {"type":"bot_wait","message0":"warte %1 Sekunden","args0":[{"type":"field_number","name":"N","value":10,"min":0,"max":3600,"precision":1}],"previousStatement":null,"nextStatement":null,"colour":60},
+    {"type":"bot_say","message0":"sage im Chat %1","args0":[{"type":"field_input","name":"T","text":"Hallo!"}],"previousStatement":null,"nextStatement":null,"colour":290},
+    {"type":"bot_repeat","message0":"wiederhole %1 mal %2 %3","args0":[{"type":"field_number","name":"N","value":3,"min":1,"max":10000,"precision":1},{"type":"input_dummy"},{"type":"input_statement","name":"DO"}],"previousStatement":null,"nextStatement":null,"colour":C},
+    {"type":"bot_forever","message0":"wiederhole für immer %1 %2","args0":[{"type":"input_dummy"},{"type":"input_statement","name":"DO"}],"previousStatement":null,"nextStatement":null,"colour":C},
+    {"type":"bot_time","message0":"wenn Uhrzeit von %1 : %2 bis %3 : %4 %5 %6","args0":[
+      {"type":"field_number","name":"H1","value":8,"min":0,"max":23,"precision":1},{"type":"field_number","name":"M1","value":0,"min":0,"max":59,"precision":1},
+      {"type":"field_number","name":"H2","value":18,"min":0,"max":23,"precision":1},{"type":"field_number","name":"M2","value":0,"min":0,"max":59,"precision":1},
+      {"type":"input_dummy"},{"type":"input_statement","name":"DO"}],"previousStatement":null,"nextStatement":null,"colour":20}
+  ]);
+  var G=new B.Generator('BOT');
+  G.scrub_=function(block,code,thisOnly){var n=block.nextConnection&&block.nextConnection.targetBlock();return code+(n&&!thisOnly?G.blockToCode(n):'')};
+  function body(b){return G.statementToCode(b,'DO')}
+  function two(n){return (n<10?'0':'')+n}
+  G.forBlock['bot_go']=function(b){return 'gehe '+String(b.getFieldValue('P')).trim()+'\n'};
+  G.forBlock['bot_wait']=function(b){return 'warte '+Math.round(b.getFieldValue('N'))+'\n'};
+  G.forBlock['bot_say']=function(b){return 'sage '+String(b.getFieldValue('T')).replace(/\n/g,' ')+'\n'};
+  G.forBlock['bot_repeat']=function(b){return 'wiederhole '+Math.round(b.getFieldValue('N'))+'\n'+body(b)+'ende\n'};
+  G.forBlock['bot_forever']=function(b){return 'wiederhole\n'+body(b)+'ende\n'};
+  G.forBlock['bot_time']=function(b){return 'wenn zeit '+two(b.getFieldValue('H1'))+'.'+two(b.getFieldValue('M1'))+' '+two(b.getFieldValue('H2'))+'.'+two(b.getFieldValue('M2'))+'\n'+body(b)+'ende\n'};
+  G.INDENT='';
+  var toolbox={"kind":"flyoutToolbox","contents":[
+    {"kind":"block","type":"bot_go"},{"kind":"block","type":"bot_wait"},{"kind":"block","type":"bot_say"},
+    {"kind":"block","type":"bot_repeat"},{"kind":"block","type":"bot_forever"},{"kind":"block","type":"bot_time"}]};
+  var ws=B.inject('blocklyDiv',{toolbox:toolbox,trashcan:true,scrollbars:true});
+  var out=document.getElementById('out'),msg=document.getElementById('msg');
+  function update(){
+    var code='';
+    ws.getTopBlocks(true).forEach(function(b){code+=G.blockToCode(b)});
+    out.value=code;
+    var n=code.split('\n').filter(function(l){return l.trim()}).length;
+    msg.textContent=n>200?'Zu lang: höchstens 200 Zeilen.':(n+' Zeilen');
+    try{localStorage.setItem('botprog',JSON.stringify(B.serialization.workspaces.save(ws)))}catch(e){}
+  }
+  ws.addChangeListener(function(e){if(!e.isUiEvent)update()});
+  try{var s=localStorage.getItem('botprog');if(s)B.serialization.workspaces.load(JSON.parse(s),ws)}catch(e){}
+  update();
+  document.getElementById('copy').onclick=function(){out.select();(navigator.clipboard?navigator.clipboard.writeText(out.value):Promise.resolve(document.execCommand('copy'))).then(function(){msg.textContent='Kopiert.'})};
+  document.getElementById('clear').onclick=function(){if(confirm('Alles löschen?')){ws.clear();update()}};
+})();
+</script>
+</body>
+</html>
