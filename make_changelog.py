@@ -3,7 +3,9 @@ out = subprocess.run(["git","-C","C:/mc-server","log","--format=%ad|%s","--date=
 items=[]
 for l in out.splitlines():
     d,_,s=l.partition("|")
-    if s.startswith("ServerTools "):
-        items.append({"d":d,"t":s[len("ServerTools "):]})
+    for pre in ("ServerTools ","Server Tools "):
+        if s.startswith(pre):
+            items.append({"d":d,"t":s[len(pre):]})
+            break
 json.dump(items,open("C:/mc-web/data/changelog.json","w",encoding="utf-8"),ensure_ascii=False)
 print(len(items))
